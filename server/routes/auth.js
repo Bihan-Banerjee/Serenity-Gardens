@@ -8,6 +8,7 @@ import {
   sanitiseOptionalText,
   sanitisePhone,
 } from '../utils/orderFields.js';
+import { findUserByEmail, normaliseEmail } from '../utils/users.js';
 import dotenv from 'dotenv';
 dotenv.config();
 
@@ -65,7 +66,9 @@ router.post('/register', async (req, res) => {
     const parsedAddress = sanitiseOptionalText(address, 'address', ADDRESS_MAX_LENGTH);
     if (!parsedAddress.ok) return res.status(400).json({ message: parsedAddress.message });
 
-    const userExists = await User.findOne({ email: trimmedEmail });
+    // Checked case insensitively, so the same address cannot be registered
+    // twice in different casing and shadow the original account.
+    const userExists = await findUserByEmail(trimmedEmail);
     if (userExists) return res.status(400).json({ message: 'User already exists' });
 
     const salt = await bcrypt.genSalt(10);
@@ -73,7 +76,7 @@ router.post('/register', async (req, res) => {
 
     const newUser = await User.create({
       name: trimmedName,
-      email: trimmedEmail,
+      email: normaliseEmail(trimmedEmail),
       password: hashedPassword,
       phone: parsedPhone.value,
       address: parsedAddress.value,
@@ -102,7 +105,7 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ message: 'Invalid credentials' });
     }
 
-    const user = await User.findOne({ email: email.trim() });
+    const user = await findUserByEmail(email);
     if (!user) return res.status(400).json({ message: 'Invalid credentials' });
 
     const isMatch = await bcrypt.compare(password, user.password);
@@ -158,7 +161,7 @@ router.patch('/me', protect, async (req, res) => {
     }
 
     const user = await User.findByIdAndUpdate(req.user.id, updates, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
     }).select('-password');
 
@@ -180,7 +183,7 @@ router.post('/admin/login', async (req, res) => {
       return res.status(400).json({ message: 'Invalid admin credentials' });
     }
 
-    const user = await User.findOne({ email: email.trim() });
+    const user = await findUserByEmail(email);
     if (!user) {
       return res.status(400).json({ message: 'Invalid admin credentials' });
     }

@@ -25,5 +25,7 @@ coverage/
 .DS_Store
 Thumbs.db
 
-export.mdAUDIT.md 
-export.md 
+# Scratch files that must never be committed. These were previously one
+# run-together line, so AUDIT.md was not actually ignored.
+AUDIT.md
+export.md

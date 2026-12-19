@@ -9,6 +9,8 @@ import { sanitiseOptionalText } from "../utils/orderFields.js";
 
 const CATEGORY_MAX_LENGTH = 60;
 const UNIT_MAX_LENGTH = 20;
+const NAME_MAX_LENGTH = 200;
+const DESCRIPTION_MAX_LENGTH = 5000;
 
 const storage = multer.memoryStorage();
 const upload = multer({
@@ -36,8 +38,43 @@ router.post("/", protect, adminProtect, uploadImage, async (req, res) => {
   try {
     const { name, price, stock, description, category, unit } = req.body;
 
-    if (!name || !price || !stock) {
+    // Checked against undefined/null/"" rather than for falsiness, so a price
+    // or stock of 0 is accepted. A free item, and an item added before it is
+    // in stock, are both legitimate.
+    const isMissing = (value) =>
+      value === undefined || value === null || value === "";
+
+    if (typeof name !== "string" || !name.trim()) {
+      return res.status(400).json({ message: "Please provide an item name" });
+    }
+
+    if (name.trim().length > NAME_MAX_LENGTH) {
+      return res.status(400).json({ message: "Item name is too long" });
+    }
+
+    if (isMissing(price) || isMissing(stock)) {
       return res.status(400).json({ message: "Missing required fields" });
+    }
+
+    // Validated the same way as PATCH, which already rejected these. Without
+    // it a non-numeric price reached mongoose as NaN and surfaced as a 500.
+    const parsedPrice = Number(price);
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      return res.status(400).json({ message: "Price must be a positive number" });
+    }
+
+    const parsedStock = Number(stock);
+    if (!Number.isInteger(parsedStock) || parsedStock < 0) {
+      return res.status(400).json({ message: "Stock must be a whole number" });
+    }
+
+    const parsedDescription = sanitiseOptionalText(
+      description,
+      "description",
+      DESCRIPTION_MAX_LENGTH
+    );
+    if (!parsedDescription.ok) {
+      return res.status(400).json({ message: parsedDescription.message });
     }
 
     const parsedCategory = sanitiseOptionalText(category, "category", CATEGORY_MAX_LENGTH);
@@ -79,10 +116,10 @@ router.post("/", protect, adminProtect, uploadImage, async (req, res) => {
     }
 
     const item = new Item({
-      name,
-      price: Number(price),
-      stock: Number(stock),
-      description,
+      name: name.trim(),
+      price: parsedPrice,
+      stock: parsedStock,
+      description: parsedDescription.value,
       category: parsedCategory.value,
       // Left undefined so the schema default applies.
       unit: parsedUnit.value || undefined,
@@ -103,7 +140,7 @@ router.patch('/finalize/:id', protect, adminProtect, async (req, res) => {
     const item = await Item.findByIdAndUpdate(
       req.params.id,
       { finalized: true },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!item) return res.status(404).json({ message: "Item not found" });
     res.json(item);
@@ -200,7 +237,7 @@ router.patch("/:id", protect, adminProtect, async (req, res) => {
     const updatedItem = await Item.findByIdAndUpdate(
       req.params.id,
       updateData,
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
 
     if (!updatedItem) return res.status(404).json({ message: "Item not found" });

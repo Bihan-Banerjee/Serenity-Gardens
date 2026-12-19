@@ -600,3 +600,73 @@ test("the health endpoint is cheap, public and not rate limited", async () => {
     assert.deepEqual(res.data, { ok: true });
   }
 });
+
+// ── Regression tests for bugs fixed in this pass ──────────────────────────
+
+test("email casing does not create a second account or block sign in", async () => {
+  const reg = await api("POST", "/api/auth/register", {
+    name: "Mixed Case",
+    email: "Mixed.Case@Example.com",
+    password: "password123",
+  });
+  assert.equal(reg.status, 201);
+  assert.equal(reg.data.user.email, "mixed.case@example.com", "stored lowercased");
+
+  // The same address in any casing must be recognised as taken.
+  for (const email of ["mixed.case@example.com", "MIXED.CASE@EXAMPLE.COM"]) {
+    const again = await api("POST", "/api/auth/register", {
+      name: "Impostor", email, password: "password123",
+    });
+    assert.equal(again.status, 400, `${email} must be refused as a duplicate`);
+  }
+
+  // /api/admin/login has its own rate-limit bucket, and resolving the user
+  // then refusing on role (403) proves the lookup matched regardless of case.
+  for (const email of ["mixed.case@example.com", "MIXED.CASE@EXAMPLE.COM", "Mixed.Case@Example.com"]) {
+    const res = await api("POST", "/api/admin/login", { email, password: "password123" });
+    assert.equal(res.status, 403, `${email} must resolve to the same account`);
+  }
+
+  // A genuinely unknown address still fails to resolve.
+  const unknown = await api("POST", "/api/admin/login", {
+    email: "nobody.here@example.com", password: "password123",
+  });
+  assert.equal(unknown.status, 400);
+});
+
+test("an item can be created free or out of stock, and bad numbers are refused", async () => {
+  const User = mongoose.models.User;
+  await User.updateOne({ email: "customer@example.com" }, { $set: { isAdmin: true } });
+  const admin = await api("POST", "/api/admin/login", {
+    email: "customer@example.com", password: "password123",
+  });
+  assert.equal(admin.status, 200);
+  const adminToken = admin.data.token;
+
+  // 0 is a legitimate price and a legitimate stock level; both used to be
+  // rejected because the check tested for falsiness.
+  const free = await api("POST", "/api/items", {
+    name: "Free Seed Packet", price: 0, stock: 0,
+  }, adminToken);
+  assert.equal(free.status, 201, free.data && free.data.message);
+  assert.equal(free.data.price, 0);
+  assert.equal(free.data.stock, 0);
+  assert.equal(free.data.unit, "pc", "schema default still applies");
+
+  const cases = [
+    [{ name: "Bad", price: -1, stock: 1 }, "negative price"],
+    [{ name: "Bad", price: 1, stock: -1 }, "negative stock"],
+    [{ name: "Bad", price: 1, stock: 1.5 }, "fractional stock"],
+    [{ name: "Bad", price: "abc", stock: 1 }, "non-numeric price"],
+    [{ name: "Bad", price: 1 }, "missing stock"],
+    [{ name: "   ", price: 1, stock: 1 }, "blank name"],
+    [{ price: 1, stock: 1 }, "missing name"],
+  ];
+
+  for (const [body, label] of cases) {
+    const res = await api("POST", "/api/items", body, adminToken);
+    assert.equal(res.status, 400, `${label} must be refused`);
+  }
+
+  await User.updateOne({ email: "customer@example.com" }, { $set: { isAdmin: false } });
+});

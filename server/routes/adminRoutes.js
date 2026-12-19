@@ -1,6 +1,6 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
-import User from '../models/User.js';
+import { findUserByEmail } from '../utils/users.js';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 
@@ -16,11 +16,7 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ message: 'Email and password are required' });
     }
 
-    const normalisedEmail = email.trim().toLowerCase();
-
-    const user =
-      (await User.findOne({ email: normalisedEmail })) ||
-      (await User.findOne({ email: email.trim() }));
+    const user = await findUserByEmail(email);
 
     if (!user) {
       return res.status(400).json({ message: 'Invalid admin credentials' });
