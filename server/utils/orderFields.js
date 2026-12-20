@@ -13,16 +13,16 @@ const LIMITS = {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// The app offers "cod" and "razorpay"; the brief calls the online one "online".
-// Both are accepted and stored as the canonical "online".
-const ONLINE_METHODS = new Set(["online", "razorpay"]);
+// The mobile app's checkout offers three choices, "cod", "upi" and
+// "razorpay", and sends the id straight through. Everything that is not cash
+// is collected by Razorpay Checkout on the client, so "upi" is an online
+// method like the others and is stored as the canonical "online". Leaving it
+// out meant the app's middle payment option failed with 400.
+const ONLINE_METHODS = new Set(["online", "razorpay", "upi"]);
 const COD_METHODS = new Set(["cod", "cash", "cashondelivery"]);
 
 export const isOnlinePaymentMethod = (value) =>
   typeof value === "string" && ONLINE_METHODS.has(value.trim().toLowerCase());
-
-export const normalisePaymentMethod = (value) =>
-  isOnlinePaymentMethod(value) ? "online" : "cod";
 
 export const isRecognisedPaymentMethod = (value) => {
   if (value === undefined || value === null || value === "") return true;
