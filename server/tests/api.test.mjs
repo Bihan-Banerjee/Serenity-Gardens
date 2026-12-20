@@ -670,3 +670,51 @@ test("an item can be created free or out of stock, and bad numbers are refused",
 
   await User.updateOne({ email: "customer@example.com" }, { $set: { isAdmin: false } });
 });
+
+test("the app's UPI option is accepted as an online payment method", async () => {
+  const { isOnlinePaymentMethod, isRecognisedPaymentMethod } = await import(
+    "../utils/orderFields.js"
+  );
+
+  // The mobile app's checkout sends the option id straight through, and
+  // everything that is not cash is collected by Razorpay.
+  for (const method of ["upi", "UPI", " upi "]) {
+    assert.equal(isRecognisedPaymentMethod(method), true, `${method} recognised`);
+    assert.equal(isOnlinePaymentMethod(method), true, `${method} is online`);
+  }
+
+  const item = await Item.create({ name: "Tulsi", price: 30, stock: 5, finalized: true });
+
+  const res = await api("POST", "/api/orders", {
+    items: [{ itemId: item._id.toString(), quantity: 1 }],
+    paymentMethod: "upi",
+  }, userToken);
+
+  // Razorpay itself is unreachable with the dummy test credentials, so the only
+  // thing asserted here is that the method no longer fails validation.
+  assert.notEqual(res.status, 400, "upi must not be refused as unsupported");
+
+  // Nothing is recorded until the payment is verified.
+  assert.equal(await Order.countDocuments({ paymentMethod: "upi" }), 0);
+});
+
+test("an admin demoted in the database loses access with the same token", async () => {
+  const User = mongoose.models.User;
+  await User.updateOne({ email: "customer@example.com" }, { $set: { isAdmin: true } });
+
+  const admin = await api("POST", "/api/admin/login", {
+    email: "customer@example.com",
+    password: "password123",
+  });
+  assert.equal(admin.status, 200);
+  const adminToken = admin.data.token;
+
+  assert.equal((await api("GET", "/api/orders", undefined, adminToken)).status, 200);
+
+  // The token still says isAdmin and stays valid for a week, so the route has
+  // to read the current role back rather than trust the claim.
+  await User.updateOne({ email: "customer@example.com" }, { $set: { isAdmin: false } });
+
+  const afterDemotion = await api("GET", "/api/orders", undefined, adminToken);
+  assert.equal(afterDemotion.status, 403, "a demoted admin must lose access at once");
+});
