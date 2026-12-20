@@ -66,7 +66,7 @@ const ItemManager = () => {
       toast.success('Item added!');
       setFormData({ name: '', description: '', price: '', stock: '', image: null });
       fetchItems();
-    } catch (err: any) {
+    } catch {
       toast.error('Error adding item');
     }
   };
@@ -77,7 +77,7 @@ const ItemManager = () => {
       await api.delete(`/items/${id}`);
       toast.success('Item deleted!');
       fetchItems();
-    } catch (err) {
+    } catch {
       toast.error('Error deleting item');
     }
   };
@@ -87,7 +87,7 @@ const ItemManager = () => {
       await api.patch(`/items/finalize/${id}`);
       toast.success('Item finalized!');
       fetchItems();
-    } catch (err) {
+    } catch {
       toast.error('Error finalizing item');
     }
   };

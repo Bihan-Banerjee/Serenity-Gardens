@@ -59,7 +59,7 @@ export default function MenuPage() {
     try {
       const res = await api.get("/orders/my-latest");
       if (res.data) setHasPreviousOrder(true);
-    } catch (err) {
+    } catch {
       setHasPreviousOrder(false); 
     }
   };
@@ -96,7 +96,7 @@ export default function MenuPage() {
       });
 
       toast.success("Previous order added to cart!");
-    } catch (err) {
+    } catch {
       toast.error("Could not repeat previous order.");
     }
   };

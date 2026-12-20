@@ -23,6 +23,18 @@ export default tseslint.config(
         'warn',
         { allowConstantExport: true },
       ],
+      // A leading underscore is the usual way to mark a binding that has to be
+      // declared but is deliberately not read, such as the first argument of a
+      // drag handler. Without this the rule reported those as dead code and
+      // buried the genuinely unused ones.
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+        },
+      ],
     },
   },
 )

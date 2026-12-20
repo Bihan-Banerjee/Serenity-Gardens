@@ -19,7 +19,7 @@ export const DraggablePolaroid = ({ image, title, description, rotation = 0, ind
   const springX = useSpring(x, springConfig);
   const springY = useSpring(y, springConfig);
 
-  const handleDragEnd = (_: any, info: PanInfo) => {
+  const handleDragEnd = (_: unknown, _info: PanInfo) => {
     x.set(0);
     y.set(0);
     setIsDragging(false);

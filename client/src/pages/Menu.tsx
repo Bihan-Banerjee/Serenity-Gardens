@@ -21,7 +21,7 @@ interface Item {
 const Menu = () => {
   const [items, setItems] = useState<Item[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const { addItem, openCart } = useCartStore();
+  const { addItem } = useCartStore();
 
   useEffect(() => {
     fetchItems();
@@ -43,7 +43,7 @@ const Menu = () => {
             isFinalized: item.finalized,
           }))
       );
-    } catch (error) {
+    } catch {
       toast.error('Failed to load menu');
     } finally {
       setIsLoading(false);

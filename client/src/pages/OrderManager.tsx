@@ -57,7 +57,7 @@ const OrderManager = () => {
       await api.patch(`/orders/${id}`, { paid: true });
       toast.success('Order marked as paid!');
       fetchOrders();
-    } catch (err: any) {
+    } catch {
       toast.error('Error marking as paid');
     }
   };
@@ -68,7 +68,7 @@ const OrderManager = () => {
       await api.delete(`/orders/${id}`);
       toast.success('Order deleted successfully');
       fetchOrders();
-    } catch (err: any) {
+    } catch {
       toast.error('Error deleting order');
     }
   };
