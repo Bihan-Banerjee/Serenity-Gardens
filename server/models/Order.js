@@ -32,4 +32,12 @@ const OrderSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
+// "My orders" filters by owner and sorts newest first, which was a full scan of
+// the collection on every request. The compound index serves both halves.
+OrderSchema.index({ userId: 1, createdAt: -1 });
+
+// Looked up on the payment verification path to reject a replayed payment id.
+// Sparse because cash orders never carry one.
+OrderSchema.index({ razorpayPaymentId: 1 }, { sparse: true });
+
 export default mongoose.model("Order", OrderSchema);
