@@ -137,11 +137,13 @@ router.post("/", protect, adminProtect, uploadImage, async (req, res) => {
 
 router.patch('/finalize/:id', protect, adminProtect, async (req, res) => {
   try {
+    // A malformed id is a missing item, not a server fault, and the read route
+    // already treats it that way.
     const item = await Item.findByIdAndUpdate(
       req.params.id,
       { finalized: true },
       { returnDocument: "after" }
-    );
+    ).catch(() => null);
     if (!item) return res.status(404).json({ message: "Item not found" });
     res.json(item);
   } catch (err) {

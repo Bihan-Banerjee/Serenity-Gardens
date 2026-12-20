@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Marquee } from '@/components/magicui/marquee';
 import api from '@/lib/axiosConfig';
+import axios from 'axios';
 import toast from 'react-hot-toast';
 
 interface Review {
@@ -155,7 +156,6 @@ const ReviewCard = ({ name, review, rating }: { name: string; review: string; ra
 
 const Reviews = () => {
   const [dbReviews, setDbReviews] = useState<Review[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
@@ -173,8 +173,6 @@ const Reviews = () => {
       setDbReviews(response.data);
     } catch (error) {
       console.error('Failed to fetch reviews:', error);
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -186,9 +184,16 @@ const Reviews = () => {
       await api.post('/reviews/submit', formData);
       toast.success('Thank you for your review! 🌟');
       setFormData({ name: '', review: '', rating: 5 });
-      fetchReviews(); 
-    } catch (error) {
-      toast.error('Failed to submit review');
+      fetchReviews();
+    } catch (err) {
+      // Posting a review needs an account, so a signed-out visitor used to see
+      // only "Failed to submit review" with nothing to act on.
+      if (axios.isAxiosError(err) && err.response?.status === 401) {
+        toast.error('Please sign in to leave a review');
+      } else {
+        const message = axios.isAxiosError(err) ? err.response?.data?.message : null;
+        toast.error(typeof message === 'string' ? message : 'Failed to submit review');
+      }
     } finally {
       setIsSubmitting(false);
     }
