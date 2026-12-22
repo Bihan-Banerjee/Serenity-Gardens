@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { authService } from '@/lib/auth';
 import { useAuthStore } from '@/hooks/useAuthStore';
 import toast from 'react-hot-toast';
+import { serverMessage } from '@/lib/apiError';
 
 const Register = () => {
   const navigate = useNavigate();
@@ -43,8 +44,8 @@ const Register = () => {
       setAuth(response.token, response.user);
       toast.success('Account created successfully!');
       navigate('/');
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Registration failed');
+    } catch (error) {
+      toast.error(serverMessage(error) ?? 'Registration failed');
     } finally {
       setIsLoading(false);
     }

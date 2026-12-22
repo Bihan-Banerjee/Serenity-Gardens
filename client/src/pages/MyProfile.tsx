@@ -7,6 +7,7 @@ import { LogOut, ShoppingBag, Calendar, Package } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "@/lib/axiosConfig";
 import { useAuthStore } from "@/hooks/useAuthStore";
+import { serverMessage } from '@/lib/apiError';
 
 interface Order {
   _id: string;
@@ -33,8 +34,8 @@ const MyProfile = () => {
     try {
       const res = await api.get("/orders/my");
       setOrders(res.data);
-    } catch (err: any) {
-      toast.error(err?.message || "Error loading orders");
+    } catch (err) {
+      toast.error(serverMessage(err) ?? "Error loading orders");
     } finally {
       setLoading(false);
     }

@@ -9,6 +9,7 @@ import { useAuthStore } from '@/hooks/useAuthStore';
 import api from '@/lib/axiosConfig';
 import toast from 'react-hot-toast';
 import { ShoppingBag, Trash2, CheckCircle, Edit3, X } from 'lucide-react';
+import { serverMessage, isAuthFailure } from '@/lib/apiError';
 
 interface Item {
   _id: string;
@@ -40,8 +41,8 @@ const ItemManager = () => {
     try {
       const res = await api.get('/items/all');
       setItems(res.data);
-    } catch (err: any) {
-      if (err.response?.status === 401 || err.response?.status === 403) {
+    } catch (err) {
+      if (isAuthFailure(err)) {
         toast.error('Admin access required');
         logout();
       } else {
@@ -105,9 +106,9 @@ const ItemManager = () => {
       setEditingStockId(null);
       setNewStock('');
       await fetchItems();
-    } catch (err: any) {
+    } catch (err) {
       console.error('Stock update error:', err);
-      toast.error(err.response?.data?.message || 'Error updating stock');
+      toast.error(serverMessage(err) ?? 'Error updating stock');
     }
   };
 
@@ -125,9 +126,9 @@ const ItemManager = () => {
       setEditingPriceId(null);
       setNewPrice('');
       await fetchItems();
-    } catch (err: any) {
+    } catch (err) {
       console.error('Price update error:', err);
-      toast.error(err.response?.data?.message || 'Error updating price');
+      toast.error(serverMessage(err) ?? 'Error updating price');
     }
   };
 

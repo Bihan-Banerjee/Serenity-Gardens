@@ -5,11 +5,31 @@ import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { useCartStore } from "@/hooks/useCartStore";
 import { useAuthStore } from "@/hooks/useAuthStore";
-import axios from "axios";
+import { serverMessage } from "@/lib/apiError";
 import { toast } from "react-hot-toast";
 
+// The Razorpay Checkout script attaches itself to window, so the shape it is
+// used with here is declared rather than inferred. Only the fields this page
+// reads are described; the options bag is whatever Razorpay documents.
+interface RazorpaySuccess {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+interface RazorpayFailure {
+  error?: { description?: string };
+}
+
+interface RazorpayCheckout {
+  open: () => void;
+  on: (event: string, handler: (response: RazorpayFailure) => void) => void;
+}
+
 declare global {
-  interface Window { Razorpay: any; }
+  interface Window {
+    Razorpay: new (options: Record<string, unknown>) => RazorpayCheckout;
+  }
 }
 
 const RAZORPAY_KEY_ID =
@@ -24,14 +44,6 @@ export default function PaymentPage() {
 
   const orderItems = () =>
     cart.map((item) => ({ id: item._id, quantity: item.quantity }));
-
-  const serverMessage = (err: unknown): string | null => {
-    if (axios.isAxiosError(err)) {
-      const message = err.response?.data?.message;
-      if (typeof message === "string") return message;
-    }
-    return null;
-  };
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -84,7 +96,7 @@ export default function PaymentPage() {
         name: "Serenity Gardens",
         description: "Order Payment",
         order_id: razorpayOrder.id,
-        handler: async function (response: any) {
+        handler: async function (response: RazorpaySuccess) {
           try {
             await api.post("/orders/verify-payment", {
               razorpay_order_id: response.razorpay_order_id,
@@ -111,13 +123,15 @@ export default function PaymentPage() {
 
       const rzp = new window.Razorpay(options);
 
-      rzp.on("payment.failed", function (response: any) {
+      rzp.on("payment.failed", function (response: RazorpayFailure) {
         console.error("Razorpay Payment Failed:", response.error);
-        toast.error(`Payment failed: ${response.error.description || 'Please try again.'}`);
+        // Guarded: a failure payload without an error object used to throw here
+        // and replace the message with an unhandled render error.
+        toast.error(`Payment failed: ${response.error?.description || 'Please try again.'}`);
       });
 
       rzp.open();
-    } catch (err: any) {
+    } catch (err) {
       console.error("Razorpay initiation failed:", err);
       toast.error(
         serverMessage(err) ?? "Could not initiate payment. Please try again."

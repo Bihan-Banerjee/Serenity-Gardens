@@ -18,6 +18,17 @@ interface Item {
   isFinalized: boolean;
 }
 
+// What /items actually returns, as opposed to the shape this page renders.
+interface ApiItem {
+  _id: string;
+  name: string;
+  price: number;
+  description?: string;
+  image?: string;
+  stock: number;
+  finalized: boolean;
+}
+
 const Menu = () => {
   const [items, setItems] = useState<Item[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -29,11 +40,11 @@ const Menu = () => {
 
   const fetchItems = async () => {
     try {
-      const response = await api.get('/items');
+      const response = await api.get<ApiItem[]>('/items');
       setItems(
         response.data
-          .filter((item: any) => item.finalized && item.stock > 0)
-          .map((item: any) => ({
+          .filter((item) => item.finalized && item.stock > 0)
+          .map((item) => ({
             _id: item._id,
             name: item.name,
             price: item.price,

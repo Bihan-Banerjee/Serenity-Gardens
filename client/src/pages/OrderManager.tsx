@@ -7,6 +7,7 @@ import { useAuthStore } from '@/hooks/useAuthStore';
 import api from '@/lib/axiosConfig';
 import toast from 'react-hot-toast';
 import { Package, Trash2, CheckCircle } from 'lucide-react';
+import { isAuthFailure } from '@/lib/apiError';
 
 interface OrderItem {
   id?: string;
@@ -40,8 +41,8 @@ const OrderManager = () => {
     try {
       const res = await api.get('/orders');
       setOrders(res.data);
-    } catch (err: any) {
-      if (err.response?.status === 401 || err.response?.status === 403) {
+    } catch (err) {
+      if (isAuthFailure(err)) {
         toast.error('Session expired. Please log in again.');
         logout();
       } else {

@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { authService } from '@/lib/auth';
 import { useAuthStore } from '@/hooks/useAuthStore';
 import toast from 'react-hot-toast';
+import { serverMessage } from '@/lib/apiError';
 
 const AdminLogin = () => {
   const navigate = useNavigate();
@@ -30,8 +31,8 @@ const AdminLogin = () => {
       setAuth(response.token, response.user);
       toast.success('Admin access granted!');
       navigate('/admin/dashboard');
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Invalid admin credentials');
+    } catch (error) {
+      toast.error(serverMessage(error) ?? 'Invalid admin credentials');
     } finally {
       setIsLoading(false);
     }

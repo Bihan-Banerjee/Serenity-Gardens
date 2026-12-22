@@ -13,7 +13,9 @@ export function useLoader(minDuration = 1500) {
     };
   }, []);
 
-  const runWithLoader = async (asyncFn: () => Promise<any>) => {
+  // Generic rather than Promise<any>, so a caller that uses the result keeps
+  // the type the wrapped function returned.
+  const runWithLoader = async <T,>(asyncFn: () => Promise<T>): Promise<T> => {
     setLoading(true);
 
     const startTime = Date.now();

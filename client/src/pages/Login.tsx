@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { authService } from '@/lib/auth';
 import { useAuthStore } from '@/hooks/useAuthStore';
 import toast from 'react-hot-toast';
+import { serverMessage } from '@/lib/apiError';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -30,8 +31,8 @@ const Login = () => {
       setAuth(response.token, response.user);
       toast.success('Welcome back!');
       navigate('/');
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Invalid credentials');
+    } catch (error) {
+      toast.error(serverMessage(error) ?? 'Invalid credentials');
     } finally {
       setIsLoading(false);
     }
