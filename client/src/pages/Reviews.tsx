@@ -19,7 +19,16 @@ interface Review {
   createdAt: string;
 }
 
-const hardcodedTestimonials: Array<{ name: string; review: string; rating: number }> = [
+interface Testimonial {
+  name: string;
+  review: string;
+  rating: number;
+}
+
+// Transcribed by hand from the Google listing. These stay as the fallback: the
+// Google integration needs an approval that can be withdrawn, and the page
+// should never come up empty.
+const hardcodedTestimonials: Testimonial[] = [
   {
     name: "Suvankar Chakraborty",
     review: "We visited this Serenity gardens for our get together with old friends. The ambience is too good. The hospitality by the caretaker was amazing and food served was tasty and hygienic.",
@@ -156,6 +165,7 @@ const ReviewCard = ({ name, review, rating }: { name: string; review: string; ra
 
 const Reviews = () => {
   const [dbReviews, setDbReviews] = useState<Review[]>([]);
+  const [googleReviews, setGoogleReviews] = useState<Testimonial[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
@@ -165,6 +175,7 @@ const Reviews = () => {
 
   useEffect(() => {
     fetchReviews();
+    fetchGoogleReviews();
   }, []);
 
   const fetchReviews = async () => {
@@ -173,6 +184,19 @@ const Reviews = () => {
       setDbReviews(response.data);
     } catch (error) {
       console.error('Failed to fetch reviews:', error);
+    }
+  };
+
+  const fetchGoogleReviews = async () => {
+    try {
+      const response = await api.get<{ reviews: Testimonial[] }>('/reviews/google');
+      if (Array.isArray(response.data?.reviews)) {
+        setGoogleReviews(response.data.reviews);
+      }
+    } catch (error) {
+      // The built-in testimonials cover this, so a failure here is not worth
+      // interrupting the visitor over.
+      console.error('Failed to fetch Google reviews:', error);
     }
   };
 
@@ -199,10 +223,15 @@ const Reviews = () => {
     }
   };
 
-  const chunkSize = Math.ceil(hardcodedTestimonials.length / 3);
-  const firstRow = hardcodedTestimonials.slice(0, chunkSize);
-  const secondRow = hardcodedTestimonials.slice(chunkSize, chunkSize * 2);
-  const thirdRow = hardcodedTestimonials.slice(chunkSize * 2);
+  // Google's own reviews take over once the integration is live, rather than
+  // being shown alongside, because the built-in list is those same reviews
+  // copied across by hand and would otherwise appear twice.
+  const testimonials = googleReviews.length > 0 ? googleReviews : hardcodedTestimonials;
+
+  const chunkSize = Math.ceil(testimonials.length / 3);
+  const firstRow = testimonials.slice(0, chunkSize);
+  const secondRow = testimonials.slice(chunkSize, chunkSize * 2);
+  const thirdRow = testimonials.slice(chunkSize * 2);
 
   return (
     <Layout>

@@ -718,3 +718,67 @@ test("an admin demoted in the database loses access with the same token", async 
   const afterDemotion = await api("GET", "/api/orders", undefined, adminToken);
   assert.equal(afterDemotion.status, 403, "a demoted admin must lose access at once");
 });
+
+test("the Google reviews endpoint degrades safely without credentials", async () => {
+  // The server runs here with no Google variables set, which is the state the
+  // live site is in until the API access request is approved.
+  const res = await api("GET", "/api/reviews/google");
+
+  assert.equal(res.status, 200, "an unconfigured integration must not error");
+  assert.equal(res.data.configured, false);
+  assert.deepEqual(res.data.reviews, []);
+
+  // The site's own reviews must keep working alongside it.
+  assert.equal((await api("GET", "/api/reviews")).status, 200);
+  assert.equal((await api("GET", "/api/reviews/all")).status, 200);
+});
+
+test("a star rating is read from both the integer and the enum form", async () => {
+  const { normaliseStarRating } = await import("../utils/googleReviews.js");
+
+  // v1alpha returns an integer.
+  assert.equal(normaliseStarRating(5), 5);
+  assert.equal(normaliseStarRating(1), 1);
+
+  // v4 returned a string enum, and v1alpha is still alpha.
+  assert.equal(normaliseStarRating("FIVE"), 5);
+  assert.equal(normaliseStarRating("three"), 3);
+
+  // Anything unusable is refused rather than guessed at, so it cannot reach
+  // the page as NaN or as a row of zero stars.
+  for (const bad of [0, 6, 2.5, "STAR_RATING_UNSPECIFIED", "", null, undefined, {}]) {
+    assert.equal(normaliseStarRating(bad), null, `${JSON.stringify(bad)} must be refused`);
+  }
+});
+
+test("only Google reviews that can actually be displayed are kept", async () => {
+  const { normaliseReview } = await import("../utils/googleReviews.js");
+
+  const full = normaliseReview({
+    reviewId: "abc",
+    reviewer: { displayName: "  Dola Ray  " },
+    starRating: 5,
+    comment: "  An island of peace and serenity indeed.  ",
+    createTime: "2026-12-01T10:00:00Z",
+  });
+
+  assert.equal(full.name, "Dola Ray");
+  assert.equal(full.review, "An island of peace and serenity indeed.");
+  assert.equal(full.rating, 5);
+  assert.equal(full.source, "google");
+
+  // A rating left without text is the common case on Google and would render
+  // as an empty card.
+  assert.equal(normaliseReview({ reviewId: "b", starRating: 4, comment: "   " }), null);
+  assert.equal(normaliseReview({ reviewId: "c", starRating: 4 }), null);
+
+  // An unreadable rating is dropped rather than shown as zero stars.
+  assert.equal(normaliseReview({ reviewId: "d", starRating: 9, comment: "Lovely" }), null);
+
+  // A reviewer who left no name still has something to show.
+  const anonymous = normaliseReview({ reviewId: "e", starRating: 5, comment: "Great" });
+  assert.equal(anonymous.name, "A Google reviewer");
+
+  assert.equal(normaliseReview(null), null);
+  assert.equal(normaliseReview("not a review"), null);
+});

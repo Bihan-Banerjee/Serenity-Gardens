@@ -1,6 +1,10 @@
 import express from "express";
 import Review from "../models/Review.js";
 import { protect } from "../middleware/auth.js";
+import {
+  getGoogleReviews,
+  isGoogleReviewsConfigured,
+} from "../utils/googleReviews.js";
 
 const router = express.Router();
 
@@ -19,6 +23,31 @@ const listReviews = async (req, res) => {
 
 router.get("/", listReviews);
 router.get("/all", listReviews);
+
+/**
+ * Reviews from the business's Google listing.
+ *
+ * Answers 200 in every case, with `configured` saying whether the integration
+ * has credentials and `reviews` holding what was found. The reviews page falls
+ * back to its own built-in testimonials when this comes back empty, so a
+ * missing approval, a revoked token or a Google outage all read the same way
+ * to the client: nothing to show, carry on.
+ */
+router.get("/google", async (req, res) => {
+  const configured = isGoogleReviewsConfigured();
+
+  if (!configured) {
+    return res.json({ configured: false, reviews: [] });
+  }
+
+  const reviews = await getGoogleReviews();
+
+  res.json({
+    configured: true,
+    available: reviews !== null,
+    reviews: reviews ?? [],
+  });
+});
 
 router.post("/submit", protect, async (req, res) => {
   const { name, review, rating } = req.body;
