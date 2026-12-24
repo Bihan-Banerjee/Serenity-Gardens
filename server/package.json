@@ -40,9 +40,13 @@
   "overrides": {
     "nodemon": {
       "minimatch": "^11.0.5"
-    }
+    },
+    "axios": "^1.23.0"
   },
   "engines": {
     "node": "22.x"
+  },
+  "resolutions": {
+    "axios": "^1.23.0"
   }
 }
